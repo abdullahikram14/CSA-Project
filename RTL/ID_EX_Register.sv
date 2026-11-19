@@ -26,6 +26,8 @@ module ID_EX_Register#(
         begin
             ID_PC_out <= 32'b0;
             ID_rd1_out <= 32'b0;
+            ID_f3_out <= 3'b0;
+            ID_f7_out <= 7'b0;
         end
         
     end
