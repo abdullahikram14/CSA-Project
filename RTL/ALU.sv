@@ -9,7 +9,7 @@ module ALU#(
     input logic [ALUControlLen-1:0] ALUctrlInput,
     input logic [n-1:0] rs,
     input logic [n-1:0] rt,
-    output logic [n-1:0] rd,
+    output logic [n-1:0] rd,    // alu out
     output logic branchCond
     );
     logic zero;
