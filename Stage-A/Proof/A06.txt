@@ -1,0 +1,38 @@
+Vivado Simulator 2019.1 | A06
+Source paths relative to this stage.
+xvlog -prj units.prj (RTL and test sources listed below)
+  RTL/ALU.sv
+  RTL/ALUControl.sv
+  RTL/ControlUnit.sv
+  RTL/data_memory.sv
+  RTL/EX_MEM_Register.sv
+  RTL/ID_EX_Register.sv
+  RTL/IF_ID_Register.sv
+  RTL/imm_generator.sv
+  RTL/Instruction_memory.sv
+  RTL/MEM_WB_Register.sv
+  RTL/PC.sv
+  RTL/RegesterFIle.sv
+  RTL/top_module.sv
+  TestBench/tb_immediate.sv
+xelab --mt off --timescale 1ns/1ps --override_timeunit --override_timeprecision work.tb_immediate -s tb_immediate --runall
+PASS tb_immediate
+
+SHA-256 of compiled sources and staged memory files:
+6c85c40f97d59b7e9cbc8a8843529f41645b2e6b62dcd06cb3f183493b5cf7af  RTL/ALU.sv
+d39931e5dd8f7e449f6c839c5734387930c5f181a9dcccc4f032694ecdddad97  RTL/ALUControl.sv
+1eba636daadcd8d08ea2dfd5535eaec053c29dea5b2061bc2b5b4c58f2d9e7cd  RTL/ControlUnit.sv
+d13fcf5c9b45dde0164a7d45bfd8805038e7d7d8e163ad2c0dc7a4b12d5cd2aa  RTL/data_memory.sv
+744c332a15442a4c5ea08c682c28510dcf2f91b6909e33b63d36b741d4761e1a  RTL/EX_MEM_Register.sv
+1e4d3511a70072300522a2a75daedfc922b7f6492f1288547081880ef41f6d8a  RTL/ID_EX_Register.sv
+5b9268f8dadc72c611c544350ab4cd631a62deb98b6c2d0a2f057cf9b15adf79  RTL/IF_ID_Register.sv
+6e66f1a71bb9f15b0f3421cfb29384025f2ad69b98fb63aa34aa63f73ddeccfa  RTL/imm_generator.sv
+e3b87ef1eb3a2937aaa0091e1e9b126eb7fe42ff22d12b644d04f270505a2908  RTL/Instruction_memory.sv
+687009497b0f28ce42a14b217ec2fcbb8928dc7759dec647e26ee44981b94d04  RTL/MEM_WB_Register.sv
+656e30b17ba8066f742c598f1325ef3853dc002922f31822b6c056d984267f80  RTL/PC.sv
+60583b48d04a649a0f89b1bb87e361aa10be47550009c3089536fa1c3c21c0a5  RTL/RegesterFIle.sv
+1bec01124964c33d9435c85aa7f379f5a11ac79fb494bd7cfccfb12774d9fc3c  RTL/top_module.sv
+908f8f4c5f28eecf3ef1aceb1f58f3ec3b47aaaec7af73b6e7b38d2e8148222d  TestBench/tb_immediate.sv
+e8f6d46f293612bf9faa1a9168e0d6f28127f8c1f26b82dd302f3e3a3466ad44  MEMFILES/datamem.mem
+f7f8acd7e7bcac096d273a1692403405b19c1a36e056cc4981176ad1583ab87d  MEMFILES/InstrMemFile.mem
+ca884244a3dd303f5b0c76e195d78f797da481eb3fbf7cd584fb62b7b4b15203  MEMFILES/regmem.mem
