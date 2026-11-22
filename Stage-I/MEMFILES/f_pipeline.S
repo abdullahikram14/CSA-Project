@@ -1,0 +1,31 @@
+.text
+.option norvc
+lui x1,0x3f800
+fmv.w.x f0,x1
+fadd.s f2,f0,f0
+fmul.s f3,f2,f2
+fsqrt.s f4,f3
+fmadd.s f5,f2,f4,f0
+fcvt.w.s x5,f5,rtz
+fsw f5,0(x0)
+flw f8,0(x0)
+fmv.x.w x6,f8
+fsub.s f7,f0,f0
+fdiv.s f9,f0,f7
+csrrs x7,fflags,x0
+csrwi frm,3
+fcvt.s.w f10,x5,dyn
+fmv.x.w x8,f10
+csrrci x9,fflags,8
+csrrs x10,fcsr,x0
+addi x9,x9,0
+addi x8,x0,0
+.option rvc
+c.fsw f8,4(x8)
+c.flw f11,4(x8)
+c.fswsp f11,8(sp)
+c.flwsp f12,8(sp)
+.option norvc
+fmv.x.w x11,f12
+ebreak
+fmv.w.x f0,x0
