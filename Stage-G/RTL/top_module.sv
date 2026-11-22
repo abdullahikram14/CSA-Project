@@ -37,8 +37,12 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
     // EXTENSION DECLARATIONS
     // EXTENSION DECODE
     // EXTENSION EXECUTE
-    assign ext_claim=0;assign ext_wait=0;assign ext_trap=0;assign ext_write=0;
-    assign ext_load=0;assign ext_store=0;assign ext_result=0;assign ext_addr=0;assign ext_store_data=0;
+    wire m, m_wait;
+    wire [31:0] m_result;
+    m_extension_lane extension(clk,rst,x0_valid,x0_insn,x0_a,x0_b,m,m_wait,m_result);
+    assign ext_claim=m; assign ext_wait=m_wait; assign ext_result=m_result;
+    assign ext_write=m; assign ext_trap=0; assign ext_load=0; assign ext_store=0;
+    assign ext_addr=0; assign ext_store_data=0;
     // END EXTENSION EXECUTE
 
     // DATA MEMORY
