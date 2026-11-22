@@ -45,16 +45,23 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
         retire_valid[0] && !retire_trap[0],w0_insn,w0_value,
         ext_base_claim,ext_base_wait,ext_base_trap,ext_base_write,
         ext_base_load,ext_base_store,ext_base_result,ext_base_addr,ext_base_store_data);
+    
+    wire ai_ok, ai_wb_ok, ai_wb_we; wire [1:0] ai_op;
+    wire [31:0] ai_value,ai_acc;
+    ai_decoder decode_ai(x0_insn,ai_ok,ai_op,);
+    ai_decoder commit_ai(w0_insn,ai_wb_ok,,ai_wb_we);
+    ai_execution_unit ai(ai_op,x0_a,x0_b,ai_acc,ai_value);
+    ai_accumulator accumulator(clk,rst,retire_valid[0]&&!retire_trap[0]&&ai_wb_ok&&ai_wb_we,w0_value,ai_acc);
     // CUSTOM EXTENSION MUX BEGIN
-    assign ext_claim=ext_base_claim;
-    assign ext_wait=ext_base_wait;
-    assign ext_trap=ext_base_trap;
-    assign ext_write=ext_base_write;
-    assign ext_load=ext_base_load;
-    assign ext_store=ext_base_store;
-    assign ext_result=ext_base_result;
-    assign ext_addr=ext_base_addr;
-    assign ext_store_data=ext_base_store_data;
+    assign ext_claim=ai_ok ? 1'b1 : (ext_base_claim);
+    assign ext_wait=ai_ok ? 0 : (ext_base_wait);
+    assign ext_trap=ai_ok ? 0 : (ext_base_trap);
+    assign ext_write=ai_ok ? 1'b1 : (ext_base_write);
+    assign ext_load=ai_ok ? 0 : (ext_base_load);
+    assign ext_store=ai_ok ? 0 : (ext_base_store);
+    assign ext_result=ai_ok ? ai_value : (ext_base_result);
+    assign ext_addr=ai_ok ? 0 : (ext_base_addr);
+    assign ext_store_data=ai_ok ? 0 : (ext_base_store_data);
     // CUSTOM EXTENSION MUX END
     // END EXTENSION EXECUTE
 
