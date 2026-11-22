@@ -10,9 +10,13 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem", parameter int IMEM_B
     logic jump,jump_reg,upper,add_pc,environment,branch_taken;
     wire [2:0] funct3=instruction[14:12];
     wire [4:0] rd=instruction[11:7];
-    assign instruction=raw_instruction;
-    assign compressed_fault=0;
-    assign sequential_pc=pc_wire+4;
+    logic [31:0] expanded;
+    logic expansion_illegal;
+    wire is_compressed=raw_instruction[1:0]!=2'b11;
+    compressed_decoder u_expand(raw_instruction[15:0],expanded,expansion_illegal);
+    assign instruction=is_compressed ? expanded : raw_instruction;
+    assign compressed_fault=is_compressed && expansion_illegal;
+    assign sequential_pc=pc_wire+(is_compressed ? 2 : 4);
     Instruction_memory #(.IMEM_FILE(IMEM_FILE),.depth(IMEM_BYTES))
         u_imem(.pc(pc_wire),.instruction(raw_instruction),.fetch_fault(fetch_fault));
     PC u_pc(clk,rst,pc_next_wire,pc_wire);
@@ -23,7 +27,7 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem", parameter int IMEM_B
     ALU u_alu(funct3,alu_control,rs_data,alu_src ? imm : rt_data,alu_result,branch_taken);
     wire redirect=jump || jump_reg || (branch && branch_taken);
     assign target_pc=jump_reg ? ((rs_data+imm) & 32'hffff_fffe) : pc_wire+imm;
-    wire address_fault=redirect && target_pc[1:0]!=0;
+    wire address_fault=redirect && target_pc[0];
     wire illegal=decode_fault || alu_fault || compressed_fault ||
                  (environment && instruction!=32'h00000073 && instruction!=32'h00100073);
     wire execute=!rst && !trap && !fetch_fault && !illegal && !address_fault && !environment;
