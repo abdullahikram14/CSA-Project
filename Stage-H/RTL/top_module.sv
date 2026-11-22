@@ -1,5 +1,5 @@
 module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IMEM_BYTES=1024,
-    parameter integer DMEM_WORDS=32,parameter DUAL_ISSUE=1,parameter ENABLE_F=0)(
+    parameter integer DMEM_WORDS=32,parameter DUAL_ISSUE=1,parameter ENABLE_F=1)(
     input wire clk,rst,output reg trap,output reg [31:0] trap_cause,
     output wire [1:0] retire_valid,retire_trap,retire_writes,
     output wire [63:0] retire_pc,retire_raw,retire_insn,retire_value,output wire [9:0] retire_rd);
@@ -34,15 +34,28 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
     wire [4:0] ra0=d0.insn[19:15],rb0=d0.insn[24:20],ra1=d1.insn[19:15],rb1=d1.insn[24:20];
     wire ext_claim,ext_wait,ext_trap,ext_write,ext_load,ext_store;
     wire [31:0] ext_result,ext_addr,ext_store_data;
+    wire x0_advance;
     // EXTENSION DECLARATIONS
     // EXTENSION DECODE
     // EXTENSION EXECUTE
-    wire m, m_wait;
-    wire [31:0] m_result;
-    m_extension_lane extension(clk,rst,x0_valid,x0_insn,x0_a,x0_b,m,m_wait,m_result);
-    assign ext_claim=m; assign ext_wait=m_wait; assign ext_result=m_result;
-    assign ext_write=m; assign ext_trap=0; assign ext_load=0; assign ext_store=0;
-    assign ext_addr=0; assign ext_store_data=0;
+    wire ext_base_claim,ext_base_wait,ext_base_trap,ext_base_write,ext_base_load,ext_base_store;
+    wire [31:0] ext_base_result,ext_base_addr,ext_base_store_data;
+    rv_extension_lane #(.ENABLE_F(ENABLE_F)) extension(
+        clk,rst,x0_valid,x0_advance,x0_insn,x0_a,x0_b,
+        retire_valid[0] && !retire_trap[0],w0_insn,w0_value,
+        ext_base_claim,ext_base_wait,ext_base_trap,ext_base_write,
+        ext_base_load,ext_base_store,ext_base_result,ext_base_addr,ext_base_store_data);
+    // CUSTOM EXTENSION MUX BEGIN
+    assign ext_claim=ext_base_claim;
+    assign ext_wait=ext_base_wait;
+    assign ext_trap=ext_base_trap;
+    assign ext_write=ext_base_write;
+    assign ext_load=ext_base_load;
+    assign ext_store=ext_base_store;
+    assign ext_result=ext_base_result;
+    assign ext_addr=ext_base_addr;
+    assign ext_store_data=ext_base_store_data;
+    // CUSTOM EXTENSION MUX END
     // END EXTENSION EXECUTE
 
     // DATA MEMORY
@@ -84,7 +97,7 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
     wire x0_redirect=x0_valid&&!ext_claim&&!x0_fault&&int0_taken;
     wire mem_exception=mv[0]&&m0_mem_fault;
     wire execute_wait=x0_valid&&ext_claim&&ext_wait&&!x0.f.bad&&!x0.f.fault;
-    wire x0_advance=x0_valid&&!execute_wait&&!mem_exception;
+    assign x0_advance=x0_valid&&!execute_wait&&!mem_exception;
     wire ex_exception=(x0_valid&&x0_fault)||(xv[1]&&x1_fault);
     wire stop_here=mem_exception || (!execute_wait&&ex_exception);
     wire [31:0] faulting_pc=mem_exception?m0.f.pc:x0_fault?x0_pc:x1.f.pc;
