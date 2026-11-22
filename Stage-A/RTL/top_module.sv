@@ -1,199 +1,52 @@
-`timescale 1ns / 1ps
-
-module top_module (
-    input logic clk,
-    input logic rst
-    );
-    
-    logic [1:0] aluop_wire; 
-    logic Branch;
-    logic MemRead;
-    logic MemtoReg;
-    logic MemWrite;
-    logic ALUSrc;
-    logic RegWrite;
-    logic [3:0] ALUctrlInput_wire;
-
-    logic [31:0] pc_wire;
-    logic [31:0] pc_next_wire;
-    logic [31:0] pc_plus_4_wire;
-    logic [31:0] pc_branch_target_wire;
-    logic branchCond_wire;
-    logic PCSrc_wire;
-    
-    logic [6:0]  opcode_wire; 
-    logic [2:0]  f3_wire;
-    logic [6:0]  f7_wire;
-    logic [11:0] imm_wire;
-    logic [4:0]  rs_addr_wire;
-    logic [4:0]  rt_addr_wire;
-    logic [4:0]  rd_addr_wire;
-    
-    logic [31:0] imm_out_wire;
-    logic [31:0] rs_data_wire;      
-    logic [31:0] rt_data_wire;     
-
-    logic [31:0] alu_result_wire;
-    logic [31:0] alu_in2_wire; // Imm or rt multiplexer
-    logic [31:0] dataR_wire;
-    logic [31:0] wb_data_wire; // write back wire
-
-
-    assign pc_plus_4_wire = pc_wire + 32'd4;
-    assign pc_branch_target_wire = pc_wire + (imm_out_wire << 1);
-    assign PCSrc_wire = Branch & branchCond_wire;
-    
-    always_comb
-        begin
-            if (PCSrc_wire == 1'b1)
-            begin
-                pc_next_wire = pc_branch_target_wire;
-            end
-            else
-            begin
-                pc_next_wire = pc_plus_4_wire;
-            end
-        end
-    // PC
-    PC#(
-        .pclen(32)
-        ) u_pc (
-            .clk (clk),
-            .rst (rst),
-            .pc_next (pc_next_wire),
-            .pc (pc_wire)
-        );
-
-    // Control Unit
-    ControlUnit#(
-        .oplen(7),
-        .aluopLen(2)
-    ) u_crtlunit (
-        .opcode (opcode_wire),
-        .aluop (aluop_wire),
-        .Branch (Branch),
-        .MemRead (MemRead),
-        .MemtoReg (MemtoReg),
-        .MemWrite (MemWrite),
-        .ALUSrc (ALUSrc),
-        .RegWrite (RegWrite)
-    );
-    
-    // ALU Control
-    ALUControl#(
-        .aluoplen(2),
-        .f3len(3),
-        .f7len(7),
-        .ALUControlLen(4)
-    ) u_aluctrl (
-        .aluop(aluop_wire),
-        .f3(f3_wire),
-        .f7(f7_wire),
-        .ALUctrlInput (ALUctrlInput_wire)
-    );
-    
-    // Instruction Memory
-    Instruction_memory#(
-        .insROMlen(8),
-        .inslen(32),
-        .oplen(7),
-        .depth(76),
-        .f3len(3),
-        .f7len(7),
-        .pclen(32),
-        .reglen(5),
-        .immlen(12)
-    ) u_imem (
-        .pc(pc_wire),
-        .f3(f3_wire),
-        .f7(f7_wire),
-        .imm(imm_wire),
-        .rs(rs_addr_wire),
-        .rt(rt_addr_wire),
-        .rd(rd_addr_wire),
-        .opcode(opcode_wire)
-    );
-
-    // Register File
-    RegesterFIle#(
-        .address(5),
-        .n(32),
-        .depth(32)
-    ) u_regfile (
-        .clk (clk),
-        .rst (rst),
-        .ra1 (rs_addr_wire),
-        .ra2 (rt_addr_wire),
-        .write_enable (RegWrite),
-        .wa (rd_addr_wire),
-        .wr (wb_data_wire),
-        .rd1 (rs_data_wire),
-        .rd2 (rt_data_wire)
-    );
-    
-    // Immediate Generator
-    imm_generator#(
-        .immlen(12),
-        .n(32)
-    )u_immgen(
-        .imm(imm_wire),
-        .ri(imm_out_wire)
-    );
-    
-    // ALUSrc Multiplexer
-    always_comb
-    begin
-        if (ALUSrc == 1)
-        begin
-            alu_in2_wire = imm_out_wire;
-        end
-        else
-        begin
-            alu_in2_wire = rt_data_wire;
+module top_module #(parameter IMEM_FILE="InstrMemFile.mem", parameter int IMEM_BYTES=1024,
+                    parameter int DMEM_WORDS=32)(
+    input logic clk,rst, output logic trap, output logic [31:0] trap_cause
+);
+    logic [31:0] pc_wire,pc_next_wire,raw_instruction,instruction;
+    logic fetch_fault,decode_fault,alu_fault,mem_fault,compressed_fault;
+    logic [31:0] sequential_pc,target_pc,imm,rs_data,rt_data,alu_result,load_result,writeback;
+    logic [1:0] aluop; logic [3:0] alu_control;
+    logic branch,mem_read,mem_to_reg,mem_write,alu_src,reg_write;
+    logic jump,jump_reg,upper,add_pc,environment,branch_taken;
+    wire [2:0] funct3=instruction[14:12];
+    wire [4:0] rd=instruction[11:7];
+    assign instruction=raw_instruction;
+    assign compressed_fault=0;
+    assign sequential_pc=pc_wire+4;
+    Instruction_memory #(.IMEM_FILE(IMEM_FILE),.depth(IMEM_BYTES))
+        u_imem(.pc(pc_wire),.instruction(raw_instruction),.fetch_fault(fetch_fault));
+    PC u_pc(clk,rst,pc_next_wire,pc_wire);
+    ControlUnit u_crtlunit(instruction[6:0],funct3,instruction[31:25],aluop,branch,mem_read,
+        mem_to_reg,mem_write,alu_src,reg_write,jump,jump_reg,upper,add_pc,decode_fault,environment);
+    ALUControl u_aluctrl(aluop,funct3,instruction[31:25],alu_control,alu_fault);
+    imm_generator u_immgen(instruction,imm);
+    ALU u_alu(funct3,alu_control,rs_data,alu_src ? imm : rt_data,alu_result,branch_taken);
+    wire redirect=jump || jump_reg || (branch && branch_taken);
+    assign target_pc=jump_reg ? ((rs_data+imm) & 32'hffff_fffe) : pc_wire+imm;
+    wire address_fault=redirect && target_pc[1:0]!=0;
+    wire illegal=decode_fault || alu_fault || compressed_fault ||
+                 (environment && instruction!=32'h00000073 && instruction!=32'h00100073);
+    wire execute=!rst && !trap && !fetch_fault && !illegal && !address_fault && !environment;
+    data_memory #(.depth(DMEM_WORDS)) u_datamem(clk,rst,execute && mem_read,execute && mem_write,
+        funct3,alu_result,rt_data,load_result,mem_fault);
+    assign writeback=(jump || jump_reg) ? sequential_pc : upper ? ((add_pc ? pc_wire : 0)+imm) :
+                     mem_to_reg ? load_result : alu_result;
+    RegesterFIle u_regfile(clk,rst,instruction[19:15],instruction[24:20],
+        execute && !mem_fault && reg_write,rd,writeback,rs_data,rt_data);
+    wire exception=fetch_fault || illegal || environment || address_fault || mem_fault;
+    wire misaligned_data=(funct3[1:0]==1 && alu_result[0]) || (funct3==2 && alu_result[1:0]!=0);
+    assign pc_next_wire=(exception || trap) ? pc_wire : redirect ? target_pc : sequential_pc;
+    // Bare machine trap interface: hold faulting PC and cause until synchronous reset.
+    always_ff @(posedge clk) begin
+        if(rst) begin trap<=0; trap_cause<=0; end
+        else if(!trap && exception) begin
+            trap<=1;
+            if(fetch_fault) trap_cause<=1;
+            else if(illegal) trap_cause<=2;
+            else if(environment) trap_cause<=instruction[20] ? 3 : 11;
+            else if(address_fault) trap_cause<=0;
+            else if(mem_write) trap_cause<=misaligned_data ? 6 : 7;
+            else trap_cause<=misaligned_data ? 4 : 5;
         end
     end
-
-    // ALU
-    ALU#(
-        .ALUControlLen(4),
-        .n(32),
-        .f3len(3)
-    ) u_alu (
-        .f3(f3_wire),
-        .ALUctrlInput(ALUctrlInput_wire),
-        .rs (rs_data_wire),
-        .rt (alu_in2_wire),
-        .rd (alu_result_wire),
-        .branchCond(branchCond_wire)
-    );
-
-    // Data Memory
-    data_memory#(
-        .n(32),
-        .depth(32),
-        .f3len(3)
-    ) u_datamem (
-        .clk (clk),
-        .rst (rst),
-        .MemRead (MemRead),
-        .MemWrite (MemWrite),
-        .f3 (f3_wire),
-        .addr (alu_result_wire),
-        .dataW (rt_data_wire),
-        .dataR (dataR_wire)
-    );
-
-    // MemtoReg Multiplexer
-    always_comb
-    begin
-        if (MemtoReg == 1)
-        begin
-            wb_data_wire = dataR_wire;
-        end
-        else
-        begin
-            wb_data_wire = alu_result_wire;
-        end
-    end
-
 endmodule
