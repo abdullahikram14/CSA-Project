@@ -2,7 +2,7 @@ module tb_compressed_pc;
     timeunit 1ns; timeprecision 1ps;
     logic clk=0,rst=1,trap;logic [31:0] cause;
     always #5 clk=~clk;
-    top_module #(.IMEM_FILE(""),.IMEM_BYTES(32)) uut(clk,rst,trap,cause);
+    top_module #(.IMEM_FILE(""),.IMEM_BYTES(32)) uut(.clk(clk),.rst(rst),.trap(trap),.trap_cause(cause));
     task half(input integer addr,input logic [15:0] value);
         {uut.u_imem.rom[addr+1],uut.u_imem.rom[addr]}=value;
     endtask

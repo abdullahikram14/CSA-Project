@@ -2,7 +2,7 @@ module tb_jump_trap;
     timeunit 1ns; timeprecision 1ps;
     logic clk=0,rst=1,trap; logic [31:0] cause;
     always #5 clk=~clk;
-    top_module #(.IMEM_FILE(""),.IMEM_BYTES(128)) uut(clk,rst,trap,cause);
+    top_module #(.IMEM_FILE(""),.IMEM_BYTES(128)) uut(.clk(clk),.rst(rst),.trap(trap),.trap_cause(cause));
     task put(input integer at,input logic [31:0] ins);
         for(int b=0;b<4;b++) uut.u_imem.rom[at+b]=ins[8*b+:8];
     endtask
