@@ -46,17 +46,15 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
         .f3(m0_f3),.addr(m0_addr),.dataW(m0_store_data),.dataR(m0_read_data),.fault(m0_mem_fault));
     // END DATA MEMORY
 
-    wire [31:0] inst32,compressed,raw;wire bad,fault;
-    Instruction_memory #(.IMEM_FILE(IMEM_FILE),.depth(IMEM_BYTES)) u_imem(.pc(pc_fetch),.instruction(raw),.fetch_fault(fault));
-    compressed_decoder #(.ENABLE_F(ENABLE_F)) decompress(raw[15:0],compressed,bad);
-    wire short_insn=raw[1:0]!=3;assign inst32=short_insn?compressed:raw;
-    always @* begin fi0.pc=pc_fetch;fi0.raw=short_insn?{16'd0,raw[15:0]}:raw;fi0.insn=inst32;
-        fi0.len=short_insn?2:4;fi0.bad=short_insn&&bad;fi0.fault=fault;end
-    wire dv;
-    IF_ID_Register #(.PAYLOAD_WIDTH($bits(fetch_t))) id(.clk(clk),.rst(rst),.stall(hold_front),.flush(flush),
-        .valid_in(!stopped),.payload_in(fi0),.valid_out(dv),.payload_out(d0));
-    assign dcount={1'b0,dv};assign d1='0;
-    PC u_pc(clk,rst,flush?redirect_target:hold_front||stopped?pc_fetch:pc_fetch+fi0.len,pc_fetch);
+    wire [63:0] window; wire [3:0] half_ok;
+    wire [31:0] raw0,raw1,insn0,insn1;wire [2:0] len0,len1;wire bad0,bad1,fault0,fault1;
+    fetch_unit #(IMEM_FILE,IMEM_BYTES) u_imem(pc_fetch,window,half_ok);
+    dual_decompress #(ENABLE_F) decompress(window,half_ok,raw0,raw1,insn0,insn1,len0,len1,bad0,bad1,fault0,fault1);
+    always @* begin fi0={pc_fetch,raw0,insn0,len0,bad0,fault0};
+        fi1={pc_fetch+len0,raw1,insn1,len1,bad1,fault1};end
+    wire refill;wire accept_fetch=refill&&!stopped&&!flush;
+    fetch_queue #($bits(fetch_t)) id(clk,rst,flush,issued,accept_fetch,2'd2,fi0,fi1,dcount,d0,d1,refill);
+    pc_control u_pc(clk,rst,flush,accept_fetch,redirect_target,len0,len1,1'b1,pc_fetch);
     RegesterFIle u_regfile(.clk(clk),.rst(rst),.ra1(ra0),.ra2(rb0),.rd1(rf0a),.rd2(rf0b),
         .write_enable(retire_writes[0]),.wa(waddr[4:0]),.wr(w0.value));
     function automatic [31:0] wb_bypass(input [4:0] src,input [31:0] rv,
