@@ -1,51 +1,30 @@
-`timescale 1ns / 1ps
-
-
-module ALUControl#(
-    parameter aluoplen = 2,
-    parameter f3len = 3,
-    parameter f7len = 7,
-    parameter ALUControlLen = 4
-    )(
-    input logic [aluoplen-1:0] aluop,
-    input logic [f3len-1:0] f3,
-    input logic [f7len-1:0] f7,
-    output logic [ALUControlLen-1:0] ALUctrlInput
-    );
-    
-    always_comb
-    begin
+module ALUControl #(parameter aluoplen=2, f3len=3, f7len=7, ALUControlLen=4)(
+    input logic [aluoplen-1:0] aluop, input logic [f3len-1:0] f3,
+    input logic [f7len-1:0] f7, output logic [ALUControlLen-1:0] ALUctrlInput,
+    output logic illegal
+);
+    logic register_op;
+    assign register_op = aluop==2;
+    always_comb begin
+        illegal=0;
+        ALUctrlInput=2; // add effective addresses
         case(aluop)
-        2'b00:
-        begin
-            ALUctrlInput = 4'b0010;
-        end
-        2'b01:
-        begin
-            ALUctrlInput = 4'b0110;
-        end
-        2'b10:
-        begin
-            if (f3 == 3'b000)
-            begin
-                if (f7 == 7'b0000000)
-                begin ALUctrlInput = 4'b0010; end
-                else
-                begin ALUctrlInput = 4'b0110; end
+            1: ALUctrlInput=6;
+            2,3: begin
+                case(f3)
+                    0: ALUctrlInput=(register_op && f7==7'h20) ? 6:2;
+                    1: ALUctrlInput=4;
+                    2: ALUctrlInput=8;
+                    3: ALUctrlInput=9;
+                    4: ALUctrlInput=3;
+                    5: ALUctrlInput=(f7==7'h20) ? 7:5;
+                    6: ALUctrlInput=1;
+                    7: ALUctrlInput=0;
+                endcase
+                if(register_op || f3==1 || f3==5)
+                    illegal = f7!=0 && !(f7==7'h20 && (f3==5 || (register_op && f3==0)));
             end
-            else if (f3 == 3'b111)
-            begin
-                if (f7 == 7'b0000000)
-                begin ALUctrlInput = 4'b0000; end
-            end
-            else if(f3 == 3'b110)
-            begin
-                if (f7 == 7'b0000000)
-                begin ALUctrlInput = 4'b0001; end
-            end
-        end
-        default: ALUctrlInput = 4'b0010;
+            default: ;
         endcase
-    end       
-    
+    end
 endmodule
