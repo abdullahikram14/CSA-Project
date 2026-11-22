@@ -1,0 +1,41 @@
+Vivado Simulator 2019.1 | B04
+Source paths relative to this stage.
+xvlog -prj units.prj (RTL and test sources listed below)
+  RTL/ALU.sv
+  RTL/ALUControl.sv
+  RTL/compressed_decoder.sv
+  RTL/ControlUnit.sv
+  RTL/data_memory.sv
+  RTL/EX_MEM_Register.sv
+  RTL/ID_EX_Register.sv
+  RTL/IF_ID_Register.sv
+  RTL/imm_generator.sv
+  RTL/Instruction_memory.sv
+  RTL/MEM_WB_Register.sv
+  RTL/PC.sv
+  RTL/RegesterFIle.sv
+  RTL/top_module.sv
+  TestBench/tb_compressed.sv
+xelab --mt off --timescale 1ns/1ps --override_timeunit --override_timeprecision work.tb_compressed -s tb_compressed --runall
+PASS tb_compressed
+
+SHA-256 of compiled sources and staged memory files:
+6c85c40f97d59b7e9cbc8a8843529f41645b2e6b62dcd06cb3f183493b5cf7af  RTL/ALU.sv
+d39931e5dd8f7e449f6c839c5734387930c5f181a9dcccc4f032694ecdddad97  RTL/ALUControl.sv
+46120bd77ff8b61aad5533dd4a933b633907ba0521515fe1bf4b98eadf98eab2  RTL/compressed_decoder.sv
+1eba636daadcd8d08ea2dfd5535eaec053c29dea5b2061bc2b5b4c58f2d9e7cd  RTL/ControlUnit.sv
+d13fcf5c9b45dde0164a7d45bfd8805038e7d7d8e163ad2c0dc7a4b12d5cd2aa  RTL/data_memory.sv
+744c332a15442a4c5ea08c682c28510dcf2f91b6909e33b63d36b741d4761e1a  RTL/EX_MEM_Register.sv
+1e4d3511a70072300522a2a75daedfc922b7f6492f1288547081880ef41f6d8a  RTL/ID_EX_Register.sv
+5b9268f8dadc72c611c544350ab4cd631a62deb98b6c2d0a2f057cf9b15adf79  RTL/IF_ID_Register.sv
+6e66f1a71bb9f15b0f3421cfb29384025f2ad69b98fb63aa34aa63f73ddeccfa  RTL/imm_generator.sv
+43cf017db9786a34b1e39681de3b5c166e2f61afa30d3a591aa5ad9d8035885a  RTL/Instruction_memory.sv
+687009497b0f28ce42a14b217ec2fcbb8928dc7759dec647e26ee44981b94d04  RTL/MEM_WB_Register.sv
+656e30b17ba8066f742c598f1325ef3853dc002922f31822b6c056d984267f80  RTL/PC.sv
+60583b48d04a649a0f89b1bb87e361aa10be47550009c3089536fa1c3c21c0a5  RTL/RegesterFIle.sv
+e976e4bfaf9f5ae5b87d42e971a15eebfe2b0088a5285330c46610ff2a8052af  RTL/top_module.sv
+789076bfa6572853c9d1bad0a44615bd7158ae2106b0fd68e2fd23d27ddd6096  TestBench/tb_compressed.sv
+e8f6d46f293612bf9faa1a9168e0d6f28127f8c1f26b82dd302f3e3a3466ad44  MEMFILES/datamem.mem
+f7f8acd7e7bcac096d273a1692403405b19c1a36e056cc4981176ad1583ab87d  MEMFILES/InstrMemFile.mem
+ca884244a3dd303f5b0c76e195d78f797da481eb3fbf7cd584fb62b7b4b15203  MEMFILES/regmem.mem
+5e140833b2588b159049c9b65735d8aa929057e492f2078d694f115b82851b02  MEMFILES/rv32i.mem
