@@ -52,22 +52,46 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
     ai_decoder commit_ai(w0_insn,ai_wb_ok,,ai_wb_we);
     ai_execution_unit ai(ai_op,x0_a,x0_b,ai_acc,ai_value);
     ai_accumulator accumulator(clk,rst,retire_valid[0]&&!retire_trap[0]&&ai_wb_ok&&ai_wb_we,w0_value,ai_acc);
+    wire vector_claim, vector_wait, vector_fault, vector_write_int;
+    wire [3:0] vector_cause;
+    wire [31:0] vector_value, vector_address, vector_store_data;
+    wire vector_preview, vector_request, vector_store;
+    wire [2:0] vector_size;
+    wire [31:0] memory_port_data;
+    wire memory_port_fault;
+    vector_lane vectors(.clk(clk), .rst(rst), .valid(x0_valid && !x0.f.bad && !x0.f.fault),
+        .advance(x0_advance && !x0.f.bad && !x0.f.fault), .retire(retire_valid[0]),
+        .retire_fault(retire_trap[0]), .insn(x0_insn), .rs1(x0_a), .rs2(x0_b),
+        .claimed(vector_claim), .waiting(vector_wait), .fault(vector_fault),
+        .writes_integer(vector_write_int), .fault_cause(vector_cause), .value(vector_value),
+        .preview(vector_preview), .mem_request(vector_request), .mem_write(vector_store),
+        .mem_address(vector_address), .mem_data(vector_store_data), .mem_size(vector_size),
+        .mem_read_data(memory_port_data), .mem_fault(memory_port_fault));
+
     // CUSTOM EXTENSION MUX BEGIN
-    assign ext_claim=ai_ok ? 1'b1 : (ext_base_claim);
-    assign ext_wait=ai_ok ? 0 : (ext_base_wait);
-    assign ext_trap=ai_ok ? 0 : (ext_base_trap);
-    assign ext_write=ai_ok ? 1'b1 : (ext_base_write);
-    assign ext_load=ai_ok ? 0 : (ext_base_load);
-    assign ext_store=ai_ok ? 0 : (ext_base_store);
-    assign ext_result=ai_ok ? ai_value : (ext_base_result);
-    assign ext_addr=ai_ok ? 0 : (ext_base_addr);
-    assign ext_store_data=ai_ok ? 0 : (ext_base_store_data);
+    assign ext_claim=vector_claim ? 1'b1 : (ai_ok ? 1'b1 : (ext_base_claim));
+    assign ext_wait=vector_claim ? vector_wait : (ai_ok ? 0 : (ext_base_wait));
+    assign ext_trap=vector_claim ? vector_fault : (ai_ok ? 0 : (ext_base_trap));
+    assign ext_write=vector_claim ? vector_write_int : (ai_ok ? 1'b1 : (ext_base_write));
+    assign ext_load=vector_claim ? 0 : (ai_ok ? 0 : (ext_base_load));
+    assign ext_store=vector_claim ? 0 : (ai_ok ? 0 : (ext_base_store));
+    assign ext_result=vector_claim ? vector_value : (ai_ok ? ai_value : (ext_base_result));
+    assign ext_addr=vector_claim ? 0 : (ai_ok ? 0 : (ext_base_addr));
+    assign ext_store_data=vector_claim ? 0 : (ai_ok ? 0 : (ext_base_store_data));
     // CUSTOM EXTENSION MUX END
     // END EXTENSION EXECUTE
 
     // DATA MEMORY
-    data_memory #(.depth(DMEM_WORDS)) u_datamem(.clk(clk),.rst(rst),.MemRead(m0_load),.MemWrite(m0_store),
-        .f3(m0_f3),.addr(m0_addr),.dataW(m0_store_data),.dataR(m0_read_data),.fault(m0_mem_fault));
+    wire port_load=vector_request ? !vector_store : m0_load;
+    wire port_store=vector_request ? vector_store : m0_store;
+    wire [31:0] port_address=vector_request ? vector_address : m0_addr;
+    wire [31:0] port_store_data=vector_request ? vector_store_data : m0_store_data;
+    wire [2:0] port_size=vector_request ? vector_size : m0_f3;
+    assign m0_read_data=memory_port_data;
+    assign m0_mem_fault=!vector_request && memory_port_fault;
+
+    data_memory #(.depth(DMEM_WORDS)) u_datamem(.clk(clk),.rst(rst),.MemRead(port_load),.MemWrite(port_store),
+        .f3(port_size),.addr(port_address),.dataW(port_store_data),.dataR(memory_port_data),.fault(memory_port_fault));
     // END DATA MEMORY
 
     wire [63:0] window; wire [3:0] half_ok;
@@ -120,7 +144,9 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
         xm0.data=ext_claim?ext_store_data:x0_b;xm0.f3=ext_claim?3'd2:x0_insn[14:12];
         xm0.wr=ext_claim?ext_write:int0_we;xm0.load=x0_load;xm0.store=x0_store;
         xm0.fault=x0_fault;xm0.serial_op=x0.serial_op;
-        xm0.cause=x0.f.fault?4'd1:(x0.f.bad||ext_claim||int0_bad)?4'd2:x0_insn[20]?4'd3:4'd11;
+        xm0.cause=x0.f.fault ? 4'd1 : x0.f.bad ? 4'd2 :
+                  vector_claim ? vector_cause : (ext_claim || int0_bad) ? 4'd2 :
+                  x0_insn[20] ? 4'd3 : 4'd11;
         xm1='0;xm1.f=x1.f;xm1.value=int1_value;xm1.wr=int1_we;xm1.fault=x1_fault;
         xm1.cause=x1.f.fault?4'd1:4'd2;
     end
