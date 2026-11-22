@@ -1,5 +1,5 @@
 module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IMEM_BYTES=1024,
-    parameter integer DMEM_WORDS=32,parameter DUAL_ISSUE=0,parameter ENABLE_F=0)(
+    parameter integer DMEM_WORDS=32,parameter DUAL_ISSUE=1,parameter ENABLE_F=0)(
     input wire clk,rst,output reg trap,output reg [31:0] trap_cause,
     output wire [1:0] retire_valid,retire_trap,retire_writes,
     output wire [63:0] retire_pc,retire_raw,retire_insn,retire_value,output wire [9:0] retire_rd);
@@ -56,7 +56,8 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
     fetch_queue #($bits(fetch_t)) id(clk,rst,flush,issued,accept_fetch,2'd2,fi0,fi1,dcount,d0,d1,refill);
     pc_control u_pc(clk,rst,flush,accept_fetch,redirect_target,len0,len1,1'b1,pc_fetch);
     RegesterFIle u_regfile(.clk(clk),.rst(rst),.ra1(ra0),.ra2(rb0),.rd1(rf0a),.rd2(rf0b),
-        .write_enable(retire_writes[0]),.wa(waddr[4:0]),.wr(w0.value));
+        .write_enable(retire_writes[0]),.wa(waddr[4:0]),.wr(w0.value),.ra3(ra1),.ra4(rb1),.rd3(rf1a),.rd4(rf1b),
+        .write_enable1(retire_writes[1]),.wa1(waddr[9:5]),.wr1(w1.value));
     function automatic [31:0] wb_bypass(input [4:0] src,input [31:0] rv,
         input [1:0] we,input [9:0] rd,input [63:0] val);
         wb_bypass=src==0?0:we[1]&&rd[9:5]==src?val[63:32]:we[0]&&rd[4:0]==src?val[31:0]:rv;
@@ -68,10 +69,10 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
         dx1={d1,wb_bypass(ra1,rf1a,retire_writes,waddr,wvals),wb_bypass(rb1,rf1b,retire_writes,waddr,wvals),d1_serial};
     end
     wire [31:0] int0_value,int0_addr,int0_target;wire int0_we,int0_load,int0_store,int0_taken,int0_bad,int0_env;
-    integer_execute lane0(x0_insn,x0_pc,x0_a,x0_b,x0.f.len,int0_value,int0_addr,int0_target,
+    alu_lane0 lane0(x0_insn,x0_pc,x0_a,x0_b,x0.f.len,int0_value,int0_addr,int0_target,
         int0_we,int0_load,int0_store,int0_taken,int0_bad,int0_env);
     wire [31:0] int1_value;wire int1_we,int1_bad;
-    assign int1_value=0;assign int1_we=0;assign int1_bad=0;
+    alu_lane1 lane1(x1.f.insn,x1.f.pc,x1_a,x1_b,x1.f.len,int1_value,int1_we,int1_bad);
     wire [31:0] x0_mem_addr=ext_claim?ext_addr:int0_addr;
     wire x0_load=ext_claim?ext_load:int0_load,x0_store=ext_claim?ext_store:int0_store;
     wire x0_fault=x0.f.fault||x0.f.bad||(ext_claim?ext_trap:(int0_bad||int0_env));
@@ -105,24 +106,34 @@ module top_module #(parameter IMEM_FILE="InstrMemFile.mem",parameter integer IME
         mw0.cause=m0.fault?m0.cause:m0.store?(misaligned?6:7):(misaligned?4:5);
         mw1.f=m1.f;mw1.value=m1.value;mw1.wr=m1.wr;mw1.fault=m1.fault;mw1.cause=m1.cause;mw1.serial_op=0;
     end
-    assign d0_serial=0;assign d1_serial=0;
-    wire [6:0] op=d0.insn[6:0];
-    wire uses_a=!(op==7'h17||op==7'h37||op==7'h6f||op==7'h0f);
-    wire uses_b=op==7'h33||op==7'h23||op==7'h63;
-    hazard_unit interlock(x0_valid&&x0_load,x0_insn[11:7],uses_a,uses_b,ra0,rb0,hazard);
-    assign issued=(!hold_front && !flush && !stopped && dcount!=0)?1:0;
-    assign rf1a=0;assign rf1b=0;assign x1_a=0;assign x1_b=0;
-    forwarding_unit fwd_a(x0_insn[19:15],x0.a,mwrites[0],retire_writes[0],maddr[4:0],waddr[4:0],mvals[31:0],w0.value,x0_a);
-    forwarding_unit fwd_b(x0_insn[24:20],x0.b,mwrites[0],retire_writes[0],maddr[4:0],waddr[4:0],mvals[31:0],w0.value,x0_b);
-    ID_EX_Register #(.PAYLOAD_WIDTH($bits(execute_t))) ex(.clk(clk),.rst(rst),.stall(hold_ex),.flush(bubble_ex),
-        .valid_in(issued!=0),.payload_in(dx0),.valid_out(xv[0]),.payload_out(x0));
-    EX_MEM_Register #(.PAYLOAD_WIDTH($bits(mem_t))) mem(.clk(clk),.rst(rst),.stall(1'b0),.flush(mem_exception),
-        .valid_in(x0_advance),.payload_in(xm0),.valid_out(mv[0]),.payload_out(m0));
-    MEM_WB_Register #(.PAYLOAD_WIDTH($bits(wb_t))) wb(.clk(clk),.rst(rst),.stall(1'b0),.flush(1'b0),
-        .valid_in(mv[0]),.payload_in(mw0),.valid_out(wv[0]),.payload_out(w0));
-    assign x1='0;assign m1='0;assign w1='0;assign xv[1]=0;assign mv[1]=0;assign wv[1]=0;
-    assign retire_valid=wv;assign retire_trap={1'b0,wv[0]&&w0.fault};
-    assign retire_writes={1'b0,wv[0]&&!w0.fault&&w0.wr&&|waddr[4:0]};
+    wire [9:0] a_tags,b_tags,d_tags;wire [1:0] usa,usb,write_tag,simple,serial_tag;
+    dual_decoder decoders(d0.insn,d1.insn,a_tags,b_tags,d_tags,usa,usb,write_tag,simple,serial_tag);
+    assign d0_serial=serial_tag[0];assign d1_serial=serial_tag[1];
+    wire raw_pair,waw_pair;
+    dependency_checker dependencies(write_tag[0],write_tag[1],usa[1],usb[1],d_tags[4:0],d_tags[9:5],
+        ra1,rb1,raw_pair,waw_pair);
+    wire [31:0] busy_map,pending;
+    scoreboard destinations({retire_writes,mwrites,xv[1]&&int1_we,xv[0]&&xm0.wr},
+        {waddr,maddr,x1.f.insn[11:7],x0_insn[11:7]}, {5'b0,x0_load},busy_map,pending);
+    wire head_raw=(usa[0]&&pending[ra0])||(usb[0]&&pending[rb0]);
+    wire tail_raw=(usa[1]&&pending[ra1])||(usb[1]&&pending[rb1]);
+    wire older_serial=(xv[0]&&x0.serial_op)||(mv[0]&&m0.serial_op)||(wv[0]&&w0.serial_op);
+    assign hazard=older_serial || (dcount!=0 && (head_raw ||
+        (d0_serial && (|xv || |mv || |wv))));
+    wire control0=d0.insn[6:0]==7'h63||d0.insn[6:0]==7'h6f||d0.insn[6:0]==7'h67||d0.bad||d0.fault;
+    issue_unit issue(DUAL_ISSUE!=0,dcount,hold_front||flush||stopped,tail_raw,control0,simple[1],
+        d0_serial,raw_pair||waw_pair,issued);
+    forward_pair xa(x0_insn[19:15],x0.a,mwrites,retire_writes,maddr,waddr,mvals,wvals,x0_a);
+    forward_pair xb(x0_insn[24:20],x0.b,mwrites,retire_writes,maddr,waddr,mvals,wvals,x0_b);
+    forward_pair ya(x1.f.insn[19:15],x1.a,mwrites,retire_writes,maddr,waddr,mvals,wvals,x1_a);
+    forward_pair yb(x1.f.insn[24:20],x1.b,mwrites,retire_writes,maddr,waddr,mvals,wvals,x1_b);
+    paired_register #($bits(execute_t),0) ex(clk,rst,hold_ex,bubble_ex,{issued==2,issued!=0},
+        {dx1,dx0},xv,{x1,x0});
+    paired_register #($bits(mem_t),1) mem(clk,rst,1'b0,mem_exception,
+        {xv[1]&&!execute_wait&&!x0_fault&&!x0_redirect,x0_advance},{xm1,xm0},mv,{m1,m0});
+    paired_register #($bits(wb_t),2) wb(clk,rst,1'b0,1'b0,
+        {mv[1]&&!m0_mem_fault,mv[0]},{mw1,mw0},wv,{w1,w0});
+    retire_unit commit(wv,{w1.fault,w0.fault},{w1.wr,w0.wr},waddr,retire_valid,retire_trap,retire_writes);
     assign retire_pc={w1.f.pc,w0.f.pc};
     assign retire_raw={w1.f.raw,w0.f.raw};
     assign retire_insn={w1.f.insn,w0.f.insn};
