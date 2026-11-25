@@ -21,6 +21,8 @@ module top_module (
     logic branchCond_wire;
     logic PCSrc_wire;
     
+    
+    logic [31:0] instr;
     logic [6:0]  opcode_wire; 
     logic [2:0]  f3_wire;
     logic [6:0]  f7_wire;
@@ -42,6 +44,60 @@ module top_module (
     assign pc_plus_4_wire = pc_wire + 32'd4;
     assign pc_branch_target_wire = pc_wire + (imm_out_wire << 1);
     assign PCSrc_wire = Branch & branchCond_wire;
+
+
+    //Decoder
+    always_comb
+    begin
+        
+        opcode_wire = instr[6:0];
+        
+        rs_addr_wire = 0;
+        rt_addr_wire = 0;
+        rd_addr_wire = 0;
+        f3_wire = 0;
+        f7_wire = 0;
+        imm_wire = 0;
+        
+        if (opcode_wire == 51)
+        begin
+        rs_addr_wire = instr[19:15];
+        rt_addr_wire = instr[24:20];
+        rd_addr_wire = instr[11:7];
+        f7_wire = instr[31:25];
+        f3_wire = instr[14:12];
+        end
+        if (opcode_wire == 19)
+        begin
+        imm_wire = instr[31:20];
+        rs_addr_wire = instr[19:15];
+        f3_wire = instr[14:12];
+        rd_addr_wire = instr[11:7];
+        end
+        if (opcode_wire == 3)
+        begin
+        imm_wire = instr[31:20];
+        rs_addr_wire = instr[19:15];
+        f3_wire = instr[14:12];
+        rd_addr_wire = instr[11:7];
+        end
+        if (opcode_wire == 35)
+        begin
+        imm_wire = {instr[31:25], instr[11:7]};
+        rs_addr_wire = instr[19:15];
+        rt_addr_wire = instr[24:20];
+        f3_wire = instr[14:12];
+        end
+        if (opcode_wire == 99)
+        begin
+        imm_wire = {instr[31], instr[7], instr[30:25], instr[11:8]};
+        rs_addr_wire = instr[19:15];
+        rt_addr_wire = instr[24:20];
+        f3_wire = instr[14:12];
+        end
+    end
+           
+
     
     always_comb
         begin
@@ -54,6 +110,15 @@ module top_module (
                 pc_next_wire = pc_plus_4_wire;
             end
         end
+
+    IF_ID_Register uut (
+        .clk               (clk),
+        .rst               (rst),
+        .IF_PC_plus_4_in   (IF_PC_plus_4_in),
+        .IF_Instruction_in (IF_Instruction_in),
+        .ID_PC_plus_4_out  (ID_PC_plus_4_out),
+        .ID_Instruction_out(ID_Instruction_out)
+    );    
     // PC
     PC#(
         .pclen(32)
@@ -93,25 +158,9 @@ module top_module (
     );
     
     // Instruction Memory
-    Instruction_memory#(
-        .insROMlen(8),
-        .inslen(32),
-        .oplen(7),
-        .depth(76),
-        .f3len(3),
-        .f7len(7),
-        .pclen(32),
-        .reglen(5),
-        .immlen(12)
-    ) u_imem (
+    Instruction_memory u_imem (
         .pc(pc_wire),
-        .f3(f3_wire),
-        .f7(f7_wire),
-        .imm(imm_wire),
-        .rs(rs_addr_wire),
-        .rt(rt_addr_wire),
-        .rd(rd_addr_wire),
-        .opcode(opcode_wire)
+        .instr(instr)
     );
 
     // Register File
