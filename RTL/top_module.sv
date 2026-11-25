@@ -4,7 +4,7 @@ module top_module (
     input logic clk,
     input logic rst
     );
-    
+    // control signals
     logic [1:0] aluop_wire; 
     logic Branch;
     logic MemRead;
@@ -18,6 +18,9 @@ module top_module (
     logic [31:0] pc_next_wire;
     logic [31:0] pc_plus_4_wire;
     logic [31:0] pc_branch_target_wire;
+    logic [31:0] ID_PC_plus_4_out;
+    logic [31:0] ID_Instruction_out;
+
     logic branchCond_wire;
     logic PCSrc_wire;
     
@@ -114,11 +117,84 @@ module top_module (
     IF_ID_Register uut (
         .clk               (clk),
         .rst               (rst),
-        .IF_PC_plus_4_in   (IF_PC_plus_4_in),
-        .IF_Instruction_in (IF_Instruction_in),
+        .IF_PC_plus_4_in   (pc_wire),
+        .IF_Instruction_in (instr),
         .ID_PC_plus_4_out  (ID_PC_plus_4_out),
         .ID_Instruction_out(ID_Instruction_out)
     );    
+
+    ID_EX_Register ID_EX_uut (
+        .clk             (clk),
+        .rst             (rst),
+        .ID_PC_in        (ID_PC_in),
+        .ID_rd1_in       (ID_rd1_in),
+        .ID_rd2_in       (ID_rd2_in),
+        .ID_immediate_in (ID_immediate_in),
+        .ID_f3_in        (ID_f3_in),
+        .ID_f7_in        (ID_f7_in),
+        .ID_rd_in        (ID_rd_in),
+        .ID_regWrite     (ID_regWrite),
+        .ID_aluSrc       (ID_aluSrc),
+        .ID_memRead      (ID_memRead),
+        .ID_memWrite     (ID_memWrite),
+        .ID_memToReg     (ID_memToReg),
+        .ID_branch       (ID_branch),
+        .ID_aluOp        (ID_aluOp),
+        .EX_PC_out       (EX_PC_out),
+        .EX_rd1_out      (EX_rd1_out),
+        .EX_rd2_out      (EX_rd2_out),
+        .EX_immediate_out(EX_immediate_out),
+        .EX_rd_out       (EX_rd_out),
+        .EX_f3_out       (EX_f3_out),
+        .EX_f7_out       (EX_f7_out),
+        .EX_regWrite     (EX_regWrite),
+        .EX_aluSrc       (EX_aluSrc),
+        .EX_memRead      (EX_memRead),
+        .EX_memWrite     (EX_memWrite),
+        .EX_memToReg     (EX_memToReg),
+        .EX_branch       (EX_branch),
+        .EX_aluOp        (EX_aluOp)
+    );
+
+    EX_MEM_Register EX_MEM_Register_uut (
+        .clk               (clk),
+        .rst               (rst),
+        .EX_pc_in          (EX_pc_in),
+        .EX_alu_result_in  (EX_alu_result_in),
+        .EX_zero_in        (EX_zero_in),
+        .EX_rd2_in         (EX_rd2_in),
+        .EX_rd_in          (EX_rd_in),
+        .EX_regWrite       (EX_regWrite),
+        .EX_memRead        (EX_memRead),
+        .EX_memWrite       (EX_memWrite),
+        .EX_memToReg       (EX_memToReg),
+        .EX_branch         (EX_branch),
+        .MEM_pc_out        (MEM_pc_out),
+        .MEM_alu_result_out(MEM_alu_result_out),
+        .MEM_zero_out      (MEM_zero_out),
+        .MEM_rd2_out       (MEM_rd2_out),
+        .MEM_rd_out        (MEM_rd_out),
+        .MEM_regWrite      (MEM_regWrite),
+        .MEM_memRead       (MEM_memRead),
+        .MEM_memWrite      (MEM_memWrite),
+        .MEM_memToReg      (MEM_memToReg),
+        .MEM_branch        (MEM_branch)
+    );
+
+    MEM_WB_Register  meM_WB_Register_uut (
+        .rst          (rst),
+        .clk          (clk),
+        .MEM_mem_rd_in(MEM_mem_rd_in),
+        .MEM_alu_r_in (MEM_alu_r_in),
+        .MEM_rd_in    (MEM_rd_in),
+        .WB_mem_rd_out(WB_mem_rd_out),
+        .WB_alu_r_out (WB_alu_r_out),
+        .WB_rd_out    (WB_rd_out),
+        .MEM_regWrite (MEM_regWrite),
+        .MEM_memToReg (MEM_memToReg),
+        .WB_regWrite  (WB_regWrite),
+        .WB_memToReg  (WB_memToReg)
+    );
     // PC
     PC#(
         .pclen(32)
