@@ -22,7 +22,7 @@ module ID_EX_Register#(
     input logic ID_memWrite,
     input logic ID_memToReg,
     input logic ID_branch,
-    input logic ID_aluOp,
+    input logic [1:0] ID_aluOp,
 
     output logic [PC-1:0]EX_PC_out,
     output logic [N-1:0] EX_rd1_out,
@@ -38,7 +38,7 @@ module ID_EX_Register#(
     output logic EX_memWrite,
     output logic EX_memToReg,
     output logic EX_branch,
-    output logic EX_aluOp
+    output logic [1:0] EX_aluOp
 
 
 );
@@ -59,7 +59,7 @@ module ID_EX_Register#(
             EX_memWrite <= 1'b0;
             EX_memToReg <= 1'b0;
             EX_branch <= 1'b0;
-            EX_aluOp <= 1'b0;
+            EX_aluOp <= 2'b0;
 
             
 
