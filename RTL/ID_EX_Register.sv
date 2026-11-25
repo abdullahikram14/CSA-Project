@@ -16,6 +16,13 @@ module ID_EX_Register#(
     input logic [F3-1:0] ID_f3_in,
     input logic [F7-1:0] ID_f7_in,
     input logic [ADDRESS-1:0] ID_rd_in,
+    input logic ID_regWrite,
+    input logic ID_aluSrc,
+    input logic ID_memRead,
+    input logic ID_memWrite,
+    input logic ID_memToReg,
+    input logic ID_branch,
+    input logic ID_aluOp,
 
     output logic [PC-1:0]EX_PC_out,
     output logic [N-1:0] EX_rd1_out,
@@ -23,7 +30,17 @@ module ID_EX_Register#(
     output logic [IMM-1:0] EX_immediate_out,
     output logic [ADDRESS-1:0] EX_rd_out,
     output logic [F3-1:0] EX_f3_out,
-    output logic [F7-1:0] EX_f7_out
+    output logic [F7-1:0] EX_f7_out,
+
+    output logic EX_regWrite,
+    output logic EX_aluSrc,
+    output logic EX_memRead,
+    output logic EX_memWrite,
+    output logic EX_memToReg,
+    output logic EX_branch,
+    output logic EX_aluOp
+
+
 );
     always @(posedge clk or posedge rst) begin
         if(rst)
@@ -35,6 +52,16 @@ module ID_EX_Register#(
             EX_rd2_out <= 32'b0;
             EX_immediate_out <= 32'b0;
             EX_rd_out <= 5'b0;
+            
+            EX_regWrite <= 1'b0;
+            EX_aluSrc <= 1'b0;
+            EX_memRead <= 1'b0;
+            EX_memWrite <= 1'b0;
+            EX_memToReg <= 1'b0;
+            EX_branch <= 1'b0;
+            EX_aluOp <= 1'b0;
+
+            
 
         end
         else
@@ -46,6 +73,14 @@ module ID_EX_Register#(
             EX_rd2_out <= ID_rd2_in;
             EX_immediate_out <= ID_immediate_in;
             EX_rd_out <= ID_rd_in;
+
+            EX_regWrite <= ID_regWrite;
+            EX_aluSrc <= ID_aluSrc;
+            EX_memRead <= ID_memRead;
+            EX_memWrite <= ID_memWrite;
+            EX_memToReg <= ID_memToReg;
+            EX_branch <= ID_branch;
+            EX_aluOp <= ID_aluOp;
         end
         
     end

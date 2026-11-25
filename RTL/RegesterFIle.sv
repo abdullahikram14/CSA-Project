@@ -15,13 +15,14 @@ module RegesterFIle#(
     output logic [n-1:0] rd1,
     output logic [n-1:0] rd2
     
+    
     );
     logic [n-1:0] reg_mem [0:depth-1];
     
-    initial
-    begin
-        $readmemb("regmem.mem", reg_mem);
-    end
+    // initial
+    // begin
+    //     $readmemb("regmem.mem", reg_mem);
+    // end
     
     assign rd1 = reg_mem[ra1];
     assign rd2 = reg_mem[ra2]; 
