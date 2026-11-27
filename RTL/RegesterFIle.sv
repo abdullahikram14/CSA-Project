@@ -18,31 +18,29 @@ module RegesterFIle#(
     
     );
     logic [n-1:0] reg_mem [0:depth-1];
-    
-    // initial
-    // begin
-    //     $readmemb("regmem.mem", reg_mem);
-    // end
-    
+    initial
+    begin
+        $readmemb("regmem.mem", reg_mem);
+        ;
+    end
     assign rd1 = reg_mem[ra1];
     assign rd2 = reg_mem[ra2]; 
     
-    always_ff@(posedge clk)
+    always@(posedge clk)
     begin
         if (rst == 1)
         begin
-            for (int i = 0; i<depth; i++)
-            begin
-                reg_mem[i] <= 0;
-            end
+           $readmemb("regmem.mem", reg_mem);
+           // register x0 hardwired to 0
+           reg_mem[0] <= 32'b0;
         end
         else
-        begin
-            if (write_enable == 1)
             begin
-                reg_mem[wa] <= wr;
+                if (write_enable == 1 && wa != 5'd0)
+                begin
+                    reg_mem[wa] <= wr;
+                end
             end
-        end
     end
     
     

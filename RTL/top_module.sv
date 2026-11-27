@@ -1,324 +1,388 @@
 `timescale 1ns / 1ps
+`default_nettype none
 
 module top_module (
     input logic clk,
     input logic rst
+);
+    // 1. PIPELINED REGISTER SIGNAL DECLARATIONS
+   
+    // IF Stage Signals 
+    logic [31:0] IF_pc;
+    logic [31:0] IF_pc_next;
+    logic [31:0] IF_pc_plus_4;
+    logic [31:0] IF_instr;
+
+    // ID Stage Signals 
+    logic [31:0] ID_pc;
+    logic [31:0] ID_instr;
+    logic [6:0]  ID_opcode;
+    logic [2:0]  ID_f3;
+    logic [6:0]  ID_f7;
+    logic [11:0] ID_imm_raw;
+    logic [4:0]  ID_rs1_addr;
+    logic [4:0]  ID_rs2_addr;
+    logic [4:0]  ID_rd_addr;
+    logic [31:0] ID_imm_ext;
+    logic [31:0] ID_rd1;
+    logic [31:0] ID_rd2;
+
+    logic [1:0]  ID_aluOp;
+    logic        ID_Branch;
+    logic        ID_MemRead;
+    logic        ID_MemtoReg;
+    logic        ID_MemWrite;
+    logic        ID_ALUSrc;
+    logic        ID_RegWrite;
+
+    // EX Stage Signals 
+    logic [31:0] EX_pc;
+    logic [31:0] EX_rd1;
+    logic [31:0] EX_rd2;
+    logic [31:0] EX_imm_ext;
+    logic [4:0]  EX_rd_addr;
+    logic [2:0]  EX_f3;
+    logic [6:0]  EX_f7;
+
+    logic [1:0]  EX_aluOp;
+    logic        EX_Branch;
+    logic        EX_MemRead;
+    logic        EX_MemtoReg;
+    logic        EX_MemWrite;
+    logic        EX_ALUSrc;
+    logic        EX_RegWrite;
+
+    logic [3:0]  EX_ALUctrlInput;
+    logic [31:0] EX_alu_in2;
+    logic [31:0] EX_alu_result;
+    logic        EX_branchCond;
+    logic [31:0] EX_branch_target;
+
+    // MEM Stage Signals 
+    logic [31:0] MEM_branch_target;
+    logic [31:0] MEM_alu_result;
+    logic        MEM_branchCond;
+    logic [31:0] MEM_rd2;
+    logic [4:0]  MEM_rd_addr;
+    logic [2:0]  MEM_f3;
+
+    logic        MEM_RegWrite;
+    logic        MEM_MemRead;
+    logic        MEM_MemWrite;
+    logic        MEM_MemtoReg;
+    logic        MEM_Branch;
+
+    logic        MEM_PCSrc;
+    logic [31:0] MEM_dataR;
+
+    // WB Stage Signals 
+    logic [31:0] WB_mem_rd;
+    logic [31:0] WB_alu_result;
+    logic [4:0]  WB_rd_addr;
+    logic        WB_RegWrite;
+    logic        WB_MemtoReg;
+    logic [31:0] WB_write_data;
+
+
+   
+    // 2. INSTRUCTION FETCH (IF) STAGE
+
+    assign IF_pc_plus_4 = IF_pc + 32'd4;
+
+    mux2 #(
+        .WIDTH(32)
+    ) u_pc_mux (
+        .sel (MEM_PCSrc),
+        .in0 (IF_pc_plus_4),
+        .in1 (MEM_branch_target),
+        .out (IF_pc_next)
     );
-    // control signals
-    logic [1:0] aluop_wire; 
-    logic Branch;
-    logic MemRead;
-    logic MemtoReg;
-    logic MemWrite;
-    logic ALUSrc;
-    logic RegWrite;
-    logic [3:0] ALUctrlInput_wire;
 
-    logic [31:0] pc_wire;
-    logic [31:0] pc_next_wire;
-    logic [31:0] pc_plus_4_wire;
-    logic [31:0] pc_branch_target_wire;
-    logic [31:0] ID_PC_plus_4_out;
-    logic [31:0] ID_Instruction_out;
+    PC #(
+        .pclen(32)
+    ) u_pc (
+        .clk     (clk),
+        .rst     (rst),
+        .pc_next (IF_pc_next),
+        .pc      (IF_pc)
+    );
 
-    logic branchCond_wire;
-    logic PCSrc_wire;
-    
-    
-    logic [31:0] instr;
-    logic [6:0]  opcode_wire; 
-    logic [2:0]  f3_wire;
-    logic [6:0]  f7_wire;
-    logic [11:0] imm_wire;
-    logic [4:0]  rs_addr_wire;
-    logic [4:0]  rt_addr_wire;
-    logic [4:0]  rd_addr_wire;
-    
-    logic [31:0] imm_out_wire;
-    logic [31:0] rs_data_wire;      
-    logic [31:0] rt_data_wire;     
-
-    logic [31:0] alu_result_wire;
-    logic [31:0] alu_in2_wire; // Imm or rt multiplexer
-    logic [31:0] dataR_wire;
-    logic [31:0] wb_data_wire; // write back wire
+    Instruction_memory u_imem (
+        .pc    (IF_pc),
+        .instr (IF_instr)
+    );
 
 
-    assign pc_plus_4_wire = pc_wire + 32'd4;
-    assign pc_branch_target_wire = pc_wire + (imm_out_wire << 1);
-    assign PCSrc_wire = Branch & branchCond_wire;
+    // 3. IF / ID PIPELINE REGISTER
+
+    IF_ID_Register u_if_id (
+        .clk                (clk),
+        .rst                (rst),
+        .IF_PC_plus_4_in    (IF_pc),       // Carries instruction's own PC for branch target math
+        .IF_Instruction_in  (IF_instr),
+        .ID_PC_plus_4_out   (ID_pc),
+        .ID_Instruction_out (ID_instr)
+    );
 
 
-    //Decoder
+    // 4. INSTRUCTION DECODE (ID) STAGE
+
     always_comb
     begin
-        
-        opcode_wire = instr[6:0];
-        
-        rs_addr_wire = 0;
-        rt_addr_wire = 0;
-        rd_addr_wire = 0;
-        f3_wire = 0;
-        f7_wire = 0;
-        imm_wire = 0;
-        
-        if (opcode_wire == 51)
-        begin
-        rs_addr_wire = instr[19:15];
-        rt_addr_wire = instr[24:20];
-        rd_addr_wire = instr[11:7];
-        f7_wire = instr[31:25];
-        f3_wire = instr[14:12];
-        end
-        if (opcode_wire == 19)
-        begin
-        imm_wire = instr[31:20];
-        rs_addr_wire = instr[19:15];
-        f3_wire = instr[14:12];
-        rd_addr_wire = instr[11:7];
-        end
-        if (opcode_wire == 3)
-        begin
-        imm_wire = instr[31:20];
-        rs_addr_wire = instr[19:15];
-        f3_wire = instr[14:12];
-        rd_addr_wire = instr[11:7];
-        end
-        if (opcode_wire == 35)
-        begin
-        imm_wire = {instr[31:25], instr[11:7]};
-        rs_addr_wire = instr[19:15];
-        rt_addr_wire = instr[24:20];
-        f3_wire = instr[14:12];
-        end
-        if (opcode_wire == 99)
-        begin
-        imm_wire = {instr[31], instr[7], instr[30:25], instr[11:8]};
-        rs_addr_wire = instr[19:15];
-        rt_addr_wire = instr[24:20];
-        f3_wire = instr[14:12];
-        end
+        ID_opcode   = ID_instr[6:0];
+        ID_f3       = ID_instr[14:12];
+        ID_f7       = ID_instr[31:25];
+        ID_rs1_addr = 5'd0;
+        ID_rs2_addr = 5'd0;
+        ID_rd_addr  = 5'd0;
+        ID_imm_raw  = 12'd0;
+
+        case (ID_opcode)
+            7'b0110011: // R-type
+            begin
+                ID_rs1_addr = ID_instr[19:15];
+                ID_rs2_addr = ID_instr[24:20];
+                ID_rd_addr  = ID_instr[11:7];
+            end
+            7'b0010011, // I-type ALU
+            7'b0000011: // Loads
+            begin
+                ID_imm_raw  = ID_instr[31:20];
+                ID_rs1_addr = ID_instr[19:15];
+                ID_rd_addr  = ID_instr[11:7];
+            end
+            7'b0100011: // S-type Stores
+            begin
+                ID_imm_raw  = {ID_instr[31:25], ID_instr[11:7]};
+                ID_rs1_addr = ID_instr[19:15];
+                ID_rs2_addr = ID_instr[24:20];
+            end
+            7'b1100011: // B-type Branches
+            begin
+                ID_imm_raw  = {ID_instr[31], ID_instr[7], ID_instr[30:25], ID_instr[11:8]};
+                ID_rs1_addr = ID_instr[19:15];
+                ID_rs2_addr = ID_instr[24:20];
+            end
+            default:
+            begin
+                // Retains default zeroes
+            end
+        endcase
     end
-           
 
-    
-    always_comb
-        begin
-            if (PCSrc_wire == 1'b1)
-            begin
-                pc_next_wire = pc_branch_target_wire;
-            end
-            else
-            begin
-                pc_next_wire = pc_plus_4_wire;
-            end
-        end
-
-    IF_ID_Register uut (
-        .clk               (clk),
-        .rst               (rst),
-        .IF_PC_plus_4_in   (pc_wire),
-        .IF_Instruction_in (instr),
-        .ID_PC_plus_4_out  (ID_PC_plus_4_out),
-        .ID_Instruction_out(ID_Instruction_out)
-    );    
-
-    ID_EX_Register ID_EX_uut (
-        .clk             (clk),
-        .rst             (rst),
-        .ID_PC_in        (ID_PC_in),
-        .ID_rd1_in       (ID_rd1_in),
-        .ID_rd2_in       (ID_rd2_in),
-        .ID_immediate_in (ID_immediate_in),
-        .ID_f3_in        (ID_f3_in),
-        .ID_f7_in        (ID_f7_in),
-        .ID_rd_in        (ID_rd_in),
-        .ID_regWrite     (ID_regWrite),
-        .ID_aluSrc       (ID_aluSrc),
-        .ID_memRead      (ID_memRead),
-        .ID_memWrite     (ID_memWrite),
-        .ID_memToReg     (ID_memToReg),
-        .ID_branch       (ID_branch),
-        .ID_aluOp        (ID_aluOp),
-        .EX_PC_out       (EX_PC_out),
-        .EX_rd1_out      (EX_rd1_out),
-        .EX_rd2_out      (EX_rd2_out),
-        .EX_immediate_out(EX_immediate_out),
-        .EX_rd_out       (EX_rd_out),
-        .EX_f3_out       (EX_f3_out),
-        .EX_f7_out       (EX_f7_out),
-        .EX_regWrite     (EX_regWrite),
-        .EX_aluSrc       (EX_aluSrc),
-        .EX_memRead      (EX_memRead),
-        .EX_memWrite     (EX_memWrite),
-        .EX_memToReg     (EX_memToReg),
-        .EX_branch       (EX_branch),
-        .EX_aluOp        (EX_aluOp)
-    );
-
-    EX_MEM_Register EX_MEM_Register_uut (
-        .clk               (clk),
-        .rst               (rst),
-        .EX_pc_in          (EX_pc_in),
-        .EX_alu_result_in  (EX_alu_result_in),
-        .EX_zero_in        (EX_zero_in),
-        .EX_rd2_in         (EX_rd2_in),
-        .EX_rd_in          (EX_rd_in),
-        .EX_regWrite       (EX_regWrite),
-        .EX_memRead        (EX_memRead),
-        .EX_memWrite       (EX_memWrite),
-        .EX_memToReg       (EX_memToReg),
-        .EX_branch         (EX_branch),
-        .MEM_pc_out        (MEM_pc_out),
-        .MEM_alu_result_out(MEM_alu_result_out),
-        .MEM_zero_out      (MEM_zero_out),
-        .MEM_rd2_out       (MEM_rd2_out),
-        .MEM_rd_out        (MEM_rd_out),
-        .MEM_regWrite      (MEM_regWrite),
-        .MEM_memRead       (MEM_memRead),
-        .MEM_memWrite      (MEM_memWrite),
-        .MEM_memToReg      (MEM_memToReg),
-        .MEM_branch        (MEM_branch)
-    );
-
-    MEM_WB_Register  meM_WB_Register_uut (
-        .rst          (rst),
-        .clk          (clk),
-        .MEM_mem_rd_in(MEM_mem_rd_in),
-        .MEM_alu_r_in (MEM_alu_r_in),
-        .MEM_rd_in    (MEM_rd_in),
-        .WB_mem_rd_out(WB_mem_rd_out),
-        .WB_alu_r_out (WB_alu_r_out),
-        .WB_rd_out    (WB_rd_out),
-        .MEM_regWrite (MEM_regWrite),
-        .MEM_memToReg (MEM_memToReg),
-        .WB_regWrite  (WB_regWrite),
-        .WB_memToReg  (WB_memToReg)
-    );
-    // PC
-    PC#(
-        .pclen(32)
-        ) u_pc (
-            .clk (clk),
-            .rst (rst),
-            .pc_next (pc_next_wire),
-            .pc (pc_wire)
-        );
-
-    // Control Unit
-    ControlUnit#(
+    ControlUnit #(
         .oplen(7),
         .aluopLen(2)
-    ) u_crtlunit (
-        .opcode (opcode_wire),
-        .aluop (aluop_wire),
-        .Branch (Branch),
-        .MemRead (MemRead),
-        .MemtoReg (MemtoReg),
-        .MemWrite (MemWrite),
-        .ALUSrc (ALUSrc),
-        .RegWrite (RegWrite)
+    ) u_ctrlunit (
+        .opcode   (ID_opcode),
+        .aluop    (ID_aluOp),
+        .Branch   (ID_Branch),
+        .MemRead  (ID_MemRead),
+        .MemtoReg (ID_MemtoReg),
+        .MemWrite (ID_MemWrite),
+        .ALUSrc   (ID_ALUSrc),
+        .RegWrite (ID_RegWrite)
     );
+
+    RegesterFIle #(
+        .address(5),
+        .n(32),
+        .depth(32)
+    ) u_regfile (
+        .clk          (clk),
+        .rst          (rst),
+        .ra1          (ID_rs1_addr),
+        .ra2          (ID_rs2_addr),
+        .write_enable (WB_RegWrite),
+        .wa           (WB_rd_addr),
+        .wr           (WB_write_data),
+        .rd1          (ID_rd1),
+        .rd2          (ID_rd2)
+    );
+
+    imm_generator #(
+        .immlen(12),
+        .n(32)
+    ) u_immgen (
+        .imm (ID_imm_raw),
+        .ri  (ID_imm_ext)
+    );
+
+
+    // 5. ID / EX PIPELINE REGISTER
     
-    // ALU Control
-    ALUControl#(
+    ID_EX_Register #(
+        .PC(32),
+        .N(32),
+        .F7(7),
+        .F3(3),
+        .IMM(32),
+        .ADDRESS(5)
+    ) u_id_ex (
+        .clk              (clk),
+        .rst              (rst),
+        .ID_PC_in         (ID_pc),
+        .ID_rd1_in        (ID_rd1),
+        .ID_rd2_in        (ID_rd2),
+        .ID_immediate_in  (ID_imm_ext),
+        .ID_f3_in         (ID_f3),
+        .ID_f7_in         (ID_f7),
+        .ID_rd_in         (ID_rd_addr),
+        .ID_regWrite      (ID_RegWrite),
+        .ID_aluSrc        (ID_ALUSrc),
+        .ID_memRead       (ID_MemRead),
+        .ID_memWrite      (ID_MemWrite),
+        .ID_memToReg      (ID_MemtoReg),
+        .ID_branch        (ID_Branch),
+        .ID_aluOp         (ID_aluOp),
+        .EX_PC_out        (EX_pc),
+        .EX_rd1_out       (EX_rd1),
+        .EX_rd2_out       (EX_rd2),
+        .EX_immediate_out (EX_imm_ext),
+        .EX_rd_out        (EX_rd_addr),
+        .EX_f3_out        (EX_f3),
+        .EX_f7_out        (EX_f7),
+        .EX_regWrite      (EX_RegWrite),
+        .EX_aluSrc        (EX_ALUSrc),
+        .EX_memRead       (EX_MemRead),
+        .EX_memWrite      (EX_MemWrite),
+        .EX_memToReg      (EX_MemtoReg),
+        .EX_branch        (EX_Branch),
+        .EX_aluOp         (EX_aluOp)
+    );
+
+
+    
+    // 6. EXECUTE (EX) STAGE
+    
+    assign EX_branch_target = EX_pc + (EX_imm_ext << 1);
+    // Alu src mux
+    mux2 #(
+        .WIDTH(32)
+    ) u_alusrc_mux (
+        .sel (EX_ALUSrc),
+        .in0 (EX_rd2),
+        .in1 (EX_imm_ext),
+        .out (EX_alu_in2)
+    );
+
+    ALUControl #(
         .aluoplen(2),
         .f3len(3),
         .f7len(7),
         .ALUControlLen(4)
     ) u_aluctrl (
-        .aluop(aluop_wire),
-        .f3(f3_wire),
-        .f7(f7_wire),
-        .ALUctrlInput (ALUctrlInput_wire)
-    );
-    
-    // Instruction Memory
-    Instruction_memory u_imem (
-        .pc(pc_wire),
-        .instr(instr)
+        .aluop        (EX_aluOp),
+        .f3           (EX_f3),
+        .f7           (EX_f7),
+        .ALUctrlInput (EX_ALUctrlInput)
     );
 
-    // Register File
-    RegesterFIle#(
-        .address(5),
-        .n(32),
-        .depth(32)
-    ) u_regfile (
-        .clk (clk),
-        .rst (rst),
-        .ra1 (rs_addr_wire),
-        .ra2 (rt_addr_wire),
-        .write_enable (RegWrite),
-        .wa (rd_addr_wire),
-        .wr (wb_data_wire),
-        .rd1 (rs_data_wire),
-        .rd2 (rt_data_wire)
-    );
-    
-    // Immediate Generator
-    imm_generator#(
-        .immlen(12),
-        .n(32)
-    )u_immgen(
-        .imm(imm_wire),
-        .ri(imm_out_wire)
-    );
-    
-    // ALUSrc Multiplexer
-    always_comb
-    begin
-        if (ALUSrc == 1)
-        begin
-            alu_in2_wire = imm_out_wire;
-        end
-        else
-        begin
-            alu_in2_wire = rt_data_wire;
-        end
-    end
-
-    // ALU
-    ALU#(
+    ALU #(
         .ALUControlLen(4),
         .n(32),
         .f3len(3)
     ) u_alu (
-        .f3(f3_wire),
-        .ALUctrlInput(ALUctrlInput_wire),
-        .rs (rs_data_wire),
-        .rt (alu_in2_wire),
-        .rd (alu_result_wire),
-        .branchCond(branchCond_wire)
+        .f3           (EX_f3),
+        .ALUctrlInput (EX_ALUctrlInput),
+        .rs           (EX_rd1),
+        .rt           (EX_alu_in2),
+        .rd           (EX_alu_result),
+        .branchCond   (EX_branchCond)
     );
 
-    // Data Memory
-    data_memory#(
+
+    
+    // 7. EX / MEM PIPELINE REGISTER
+    
+    EX_MEM_Register #(
+        .N(32),
+        .PC(32),
+        .ADDRESS(5),
+        .F3(3)
+    ) u_ex_mem (
+        .clk                (clk),
+        .rst                (rst),
+        .EX_pc_in           (EX_branch_target),
+        .EX_alu_result_in   (EX_alu_result),
+        .EX_zero_in         (EX_branchCond),
+        .EX_rd2_in          (EX_rd2),
+        .EX_rd_in           (EX_rd_addr),
+        .EX_f3_in           (EX_f3),
+        .EX_regWrite        (EX_RegWrite),
+        .EX_memRead         (EX_MemRead),
+        .EX_memWrite        (EX_MemWrite),
+        .EX_memToReg        (EX_MemtoReg),
+        .EX_branch          (EX_Branch),
+        .MEM_pc_out         (MEM_branch_target),
+        .MEM_alu_result_out (MEM_alu_result),
+        .MEM_zero_out       (MEM_branchCond),
+        .MEM_rd2_out        (MEM_rd2),
+        .MEM_rd_out         (MEM_rd_addr),
+        .MEM_f3_out         (MEM_f3),
+        .MEM_regWrite       (MEM_RegWrite),
+        .MEM_memRead        (MEM_MemRead),
+        .MEM_memWrite       (MEM_MemWrite),
+        .MEM_memToReg       (MEM_MemtoReg),
+        .MEM_branch         (MEM_Branch)
+    );
+
+
+    
+    // 8. MEMORY ACCESS (MEM) STAGE
+    
+    assign MEM_PCSrc = MEM_Branch & MEM_branchCond;
+
+    data_memory #(
         .n(32),
         .depth(32),
         .f3len(3)
     ) u_datamem (
-        .clk (clk),
-        .rst (rst),
-        .MemRead (MemRead),
-        .MemWrite (MemWrite),
-        .f3 (f3_wire),
-        .addr (alu_result_wire),
-        .dataW (rt_data_wire),
-        .dataR (dataR_wire)
+        .clk      (clk),
+        .rst      (rst),
+        .MemRead  (MEM_MemRead),
+        .MemWrite (MEM_MemWrite),
+        .f3       (MEM_f3),
+        .addr     (MEM_alu_result),
+        .dataW    (MEM_rd2),
+        .dataR    (MEM_dataR)
     );
 
-    // MemtoReg Multiplexer
-    always_comb
-    begin
-        if (MemtoReg == 1)
-        begin
-            wb_data_wire = dataR_wire;
-        end
-        else
-        begin
-            wb_data_wire = alu_result_wire;
-        end
-    end
+
+    
+    // 9. MEM / WB PIPELINE REGISTER
+    
+    MEM_WB_Register #(
+        .N(32),
+        .ADDRESS(5)
+    ) u_mem_wb (
+        .rst           (rst),
+        .clk           (clk),
+        .MEM_mem_rd_in (MEM_dataR),
+        .MEM_alu_r_in  (MEM_alu_result),
+        .MEM_rd_in     (MEM_rd_addr),
+        .WB_mem_rd_out (WB_mem_rd),
+        .WB_alu_r_out  (WB_alu_result),
+        .WB_rd_out     (WB_rd_addr),
+        .MEM_regWrite  (MEM_RegWrite),
+        .MEM_memToReg  (MEM_MemtoReg),
+        .WB_regWrite   (WB_RegWrite),
+        .WB_memToReg   (WB_MemtoReg)
+    );
+
+
+    
+    // 10. WRITE-BACK (WB) STAGE
+    
+    mux2 #(
+        .WIDTH(32)
+    ) u_memtoreg_mux (
+        .sel (WB_MemtoReg),
+        .in0 (WB_alu_result),
+        .in1 (WB_mem_rd),
+        .out (WB_write_data)
+    );
 
 endmodule
+
+`default_nettype wire 

@@ -15,6 +15,7 @@ module ALUControl#(
     
     always_comb
     begin
+        ALUctrlInput = 4'b0010;
         case(aluop)
         2'b00:
         begin
@@ -44,6 +45,22 @@ module ALUControl#(
                 begin ALUctrlInput = 4'b0001; end
             end
         end
+        2'b11:
+        begin
+            if (f3 == 3'b000)
+                begin
+                    ALUctrlInput = 4'b0010; // ADDI
+                end
+                else if (f3 == 3'b111)
+                begin
+                    ALUctrlInput = 4'b0000; // ANDI
+                end
+                else if (f3 == 3'b110)
+                begin
+                    ALUctrlInput = 4'b0001; // ORI
+                end
+        end    
+        
         default: ALUctrlInput = 4'b0010;
         endcase
     end       

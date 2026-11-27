@@ -16,6 +16,13 @@ module ControlUnit#(
     
     always_comb
     begin
+        RegWrite = 0;
+        ALUSrc = 0;
+        MemRead = 0;
+        MemWrite = 0;
+        MemtoReg = 0;
+        Branch = 0;
+        aluop = 0;
         case(opcode)
             7'b0110011:
             begin
@@ -35,7 +42,8 @@ module ControlUnit#(
                 MemWrite = 0;
                 MemtoReg = 0;
                 Branch = 0;
-                aluop = 2'b10;
+                // aluop = 2'b10;
+                aluop = 2'b11;
             end
             7'b0000011:
             begin

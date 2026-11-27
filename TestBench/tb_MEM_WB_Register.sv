@@ -32,7 +32,7 @@ module tb_MEM_WB_Register;
         rst = 1'b1;
         #10;
         rst = 1'b0;
-        #10;
+        // #10;
 
         MEM_mem_rd_in = 32'h0000_000C;
         MEM_alu_r_in = 32'h0000_563D;
