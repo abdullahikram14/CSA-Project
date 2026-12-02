@@ -16,6 +16,7 @@ module ID_EX_Register#(
     input logic [F3-1:0] ID_f3_in,
     input logic [F7-1:0] ID_f7_in,
     input logic [ADDRESS-1:0] ID_rd_in,
+    // input control signals 
     input logic ID_regWrite,
     input logic ID_aluSrc,
     input logic ID_memRead,
@@ -23,7 +24,7 @@ module ID_EX_Register#(
     input logic ID_memToReg,
     input logic ID_branch,
     input logic [1:0 ]ID_aluOp,
-
+    // output control signals 
     output logic [PC-1:0]EX_PC_out,
     output logic [N-1:0] EX_rd1_out,
     output logic [N-1:0] EX_rd2_out,
@@ -73,7 +74,7 @@ module ID_EX_Register#(
             EX_rd2_out <= ID_rd2_in;
             EX_immediate_out <= ID_immediate_in;
             EX_rd_out <= ID_rd_in;
-
+            // control signal assignment
             EX_regWrite <= ID_regWrite;
             EX_aluSrc <= ID_aluSrc;
             EX_memRead <= ID_memRead;

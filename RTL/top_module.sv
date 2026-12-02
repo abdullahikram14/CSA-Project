@@ -126,7 +126,7 @@ module top_module (
 
 
     // 4. INSTRUCTION DECODE (ID) STAGE
-
+    
     always_comb
     begin
         ID_opcode   = ID_instr[6:0];

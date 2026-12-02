@@ -23,9 +23,37 @@ module RegesterFIle#(
         $readmemb("regmem.mem", reg_mem);
         ;
     end
-    assign rd1 = reg_mem[ra1];
-    assign rd2 = reg_mem[ra2]; 
-    
+    // assign rd1 = reg_mem[ra1];
+    // assign rd2 = reg_mem[ra2]; 
+    // same stage ID/WB forwarding
+    always_comb 
+    begin
+        if(ra1 == 5'd0)
+        begin
+            rd1 = 32'd0;
+        end    
+        else if (write_enable == 1 && wa == ra1)
+        begin
+            rd1 = wr;
+        end
+        else
+        begin
+            rd1 = reg_mem[ra1];
+        end
+        
+        if(ra2 == 5'd0)
+        begin
+            rd2 = 32'd0;
+        end
+        else if(write_enable == 1 && wa == ra2)
+        begin
+            rd2 = wr;
+        end
+        else
+        begin
+            rd2 = reg_mem[ra2];
+        end
+    end
     always@(posedge clk)
     begin
         if (rst == 1)

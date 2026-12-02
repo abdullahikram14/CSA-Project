@@ -42,6 +42,7 @@ module EX_MEM_Register #(
             MEM_rd2_out <= 32'b0;
             MEM_rd_out <= 5'b0; 
             MEM_f3_out <= 3'b0;
+            //control signal assignment
             MEM_regWrite <= 1'b0;
             MEM_memRead <= 1'b0;
             MEM_memWrite <= 1'b0;
@@ -56,6 +57,7 @@ module EX_MEM_Register #(
             MEM_rd2_out <= EX_rd2_in;
             MEM_rd_out <= EX_rd_in;
             MEM_f3_out <= EX_f3_in;
+            //control signal assignment
             MEM_regWrite <= EX_regWrite;
             MEM_memRead <= EX_memRead;
             MEM_memWrite <= EX_memWrite;

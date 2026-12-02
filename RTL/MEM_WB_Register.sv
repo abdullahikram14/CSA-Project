@@ -7,7 +7,7 @@ module MEM_WB_Register #(
     input logic [N-1:0] MEM_mem_rd_in,
     input logic [N-1:0] MEM_alu_r_in,
     input logic [ADDRESS-1:0] MEM_rd_in,
-
+    // control signals
     output logic [N-1:0] WB_mem_rd_out,     // Read data from memory 
     output logic [N-1:0] WB_alu_r_out,      // alu result 
     output logic [ADDRESS-1:0] WB_rd_out,    // destination register rd

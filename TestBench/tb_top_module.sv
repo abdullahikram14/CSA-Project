@@ -20,7 +20,7 @@ module tb_top_module;
         #20;
         rst = 0;
 
-        #250;       // Run for 25 clock cycles
+        #300;       // Run for 30 clock cycles
         $finish;
     end
 
