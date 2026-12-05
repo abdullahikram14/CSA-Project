@@ -1,4 +1,4 @@
-`timescale 1ps/1ps
+`timescale 1ns/1ps
 module MEM_WB_Register #(
     parameter int N = 32,
     parameter int ADDRESS = 5

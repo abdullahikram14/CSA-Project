@@ -1,4 +1,4 @@
-`timescale 1ps/1ps
+`timescale 1ns/1ps
 module Hazard_Detection_Unit#(
     parameter int ADDRESS = 5
 )(
@@ -16,7 +16,7 @@ begin
     PC_write = 1;
     IF_ID_writeOut = 1;
     stallSel =0 ;
-    if(EX_memRead_out == 1)
+    if(EX_memRead_out == 1 && EX_rd_out != 5'b0)
     begin
         if(EX_rd_out == ID_rs1_out || EX_rd_out == ID_rs2_out)
         begin
@@ -28,14 +28,8 @@ begin
         begin
             PC_write = 1;
             IF_ID_writeOut = 1;
-            stallSel =0 ;
+            stallSel = 0 ;
         end
-    end
-    else
-    begin
-        PC_write = 1;
-        IF_ID_writeOut = 1;
-        stallSel =0 ;
     end
             
 end

@@ -7,6 +7,7 @@ module PC#(
     input logic clk,
     input logic rst,
     input logic [pclen-1:0] pc_next,
+    input logic PC_write,
     output logic [pclen-1:0] pc
     );
     
@@ -16,7 +17,8 @@ module PC#(
         begin
             pc <= 0;
         end
-        else
+        // PC_write is control signal that checks stall 
+        else if(PC_write)
         begin
             pc <= pc_next;
         end

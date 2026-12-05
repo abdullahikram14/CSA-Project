@@ -1,4 +1,4 @@
-`timescale 1ps/1ps
+`timescale 1ns/1ps
 module ID_EX_Register#(
     parameter int PC = 32,
     parameter int N = 32,
