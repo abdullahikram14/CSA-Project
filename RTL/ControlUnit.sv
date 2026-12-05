@@ -75,6 +75,16 @@ module ControlUnit#(
                 Branch = 1;
                 aluop = 2'b01;
             end
+            default:
+            begin
+                RegWrite = 0;
+                ALUSrc = 0;
+                MemRead = 0;
+                MemWrite = 0;
+                MemtoReg = 0;
+                Branch = 0;
+                aluop = 0;
+            end
         endcase
     end
 endmodule

@@ -483,4 +483,3 @@ module top_module (
         .stallSel      (ID_stallSel)
     );
 endmodule
-

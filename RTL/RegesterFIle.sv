@@ -21,7 +21,6 @@ module RegesterFIle#(
     initial
     begin
         $readmemb("regmem.mem", reg_mem);
-        ;
     end
     // assign rd1 = reg_mem[ra1];
     // assign rd2 = reg_mem[ra2]; 
