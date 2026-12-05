@@ -34,6 +34,18 @@ module top_module (
     logic        ID_MemWrite;
     logic        ID_ALUSrc;
     logic        ID_RegWrite;
+    //hazard detection unit control signals 
+    logic       ID_PC_write;
+    logic       ID_IF_ID_write;
+    logic       ID_stallSel;
+    // control unit mux singals leaving 
+    logic [1:0]  ID_aluOp_mux;
+    logic        ID_Branch_mux;
+    logic        ID_MemRead_mux;
+    logic        ID_MemtoReg_mux;
+    logic        ID_MemWrite_mux;
+    logic        ID_ALUSrc_mux;
+    logic        ID_RegWrite_mux;
 
     // EX Stage Signals 
     logic [31:0] EX_pc;
@@ -41,6 +53,10 @@ module top_module (
     logic [31:0] EX_rd2;
     logic [31:0] EX_imm_ext;
     logic [4:0]  EX_rd_addr;
+    // Signals added for forwarding unit
+    logic [4:0]  EX_rs1_addr;
+    logic [4:0]  EX_rs2_addr;
+
     logic [2:0]  EX_f3;
     logic [6:0]  EX_f7;
 
@@ -57,6 +73,12 @@ module top_module (
     logic [31:0] EX_alu_result;
     logic        EX_branchCond;
     logic [31:0] EX_branch_target;
+
+    // Forward muxes signals 
+    logic [1:0]  EX_forwardA;
+    logic [1:0]  EX_forwardB;
+    logic [31:0] EX_forwardA_out;
+    logic [31:0] EX_forwardB_out;
 
     // MEM Stage Signals 
     logic [31:0] MEM_branch_target;
@@ -104,7 +126,8 @@ module top_module (
         .clk     (clk),
         .rst     (rst),
         .pc_next (IF_pc_next),
-        .pc      (IF_pc)
+        .pc      (IF_pc),
+        .PC_write (ID_PC_write)
     );
 
     Instruction_memory u_imem (
@@ -121,7 +144,8 @@ module top_module (
         .IF_PC_plus_4_in    (IF_pc),       // Carries instruction's own PC for branch target math
         .IF_Instruction_in  (IF_instr),
         .ID_PC_plus_4_out   (ID_pc),
-        .ID_Instruction_out (ID_instr)
+        .ID_Instruction_out (ID_instr),
+        .IF_ID_write (ID_IF_ID_write)
     );
 
 
@@ -184,6 +208,26 @@ module top_module (
         .RegWrite (ID_RegWrite)
     );
 
+    ControlUnitMux #(
+        .aluopLen(2)
+    ) u_ctrl_mux (
+        .stallSel    (ID_stallSel),
+        .aluop_in    (ID_aluOp),
+        .Branch_in   (ID_Branch),
+        .MemRead_in  (ID_MemRead),
+        .MemtoReg_in (ID_MemtoReg),
+        .MemWrite_in (ID_MemWrite),
+        .ALUSrc_in   (ID_ALUSrc),
+        .RegWrite_in (ID_RegWrite),
+        .aluop_out   (ID_aluOp_mux),
+        .Branch_out  (ID_Branch_mux),
+        .MemRead_out (ID_MemRead_mux),
+        .MemtoReg_out(ID_MemtoReg_mux),
+        .MemWrite_out(ID_MemWrite_mux),
+        .ALUSrc_out  (ID_ALUSrc_mux),
+        .RegWrite_out(ID_RegWrite_mux)
+    );
+
     RegesterFIle #(
         .address(5),
         .n(32),
@@ -228,16 +272,21 @@ module top_module (
         .ID_f3_in         (ID_f3),
         .ID_f7_in         (ID_f7),
         .ID_rd_in         (ID_rd_addr),
-        .ID_regWrite      (ID_RegWrite),
-        .ID_aluSrc        (ID_ALUSrc),
-        .ID_memRead       (ID_MemRead),
-        .ID_memWrite      (ID_MemWrite),
-        .ID_memToReg      (ID_MemtoReg),
-        .ID_branch        (ID_Branch),
-        .ID_aluOp         (ID_aluOp),
+        // forwarding changes here 
+        .ID_rs1_in        (ID_rs1_addr),
+        .ID_rs2_in        (ID_rs2_addr),
+        .ID_regWrite      (ID_RegWrite_mux),
+        .ID_aluSrc        (ID_ALUSrc_mux),
+        .ID_memRead       (ID_MemRead_mux),
+        .ID_memWrite      (ID_MemWrite_mux),
+        .ID_memToReg      (ID_MemtoReg_mux),
+        .ID_branch        (ID_Branch_mux),
+        .ID_aluOp         (ID_aluOp_mux),
         .EX_PC_out        (EX_pc),
         .EX_rd1_out       (EX_rd1),
         .EX_rd2_out       (EX_rd2),
+        .EX_rs1_out       (EX_rs1_addr),
+        .EX_rs2_out       (EX_rs2_addr),
         .EX_immediate_out (EX_imm_ext),
         .EX_rd_out        (EX_rd_addr),
         .EX_f3_out        (EX_f3),
@@ -256,12 +305,35 @@ module top_module (
     // 6. EXECUTE (EX) STAGE
     
     assign EX_branch_target = EX_pc + (EX_imm_ext << 1);
+    
+    // forwarding muxes 
+    // forward A mux
+    mux3 #(
+        .WIDTH(32)
+    ) u_forwardA (
+        .sel(EX_forwardA),
+        .in0(EX_rd1),
+        .in1(WB_write_data),
+        .in2(MEM_alu_result),
+        .out(EX_forwardA_out)
+    );
+    // forward B mux
+    mux3 #(
+        .WIDTH(32)
+    ) u_forwardB (
+        .sel(EX_forwardB),
+        .in0(EX_rd2),
+        .in1(WB_write_data),
+        .in2(MEM_alu_result),
+        .out(EX_forwardB_out)
+    );
+
     // Alu src mux
     mux2 #(
         .WIDTH(32)
     ) u_alusrc_mux (
         .sel (EX_ALUSrc),
-        .in0 (EX_rd2),
+        .in0 (EX_forwardB_out),
         .in1 (EX_imm_ext),
         .out (EX_alu_in2)
     );
@@ -285,7 +357,7 @@ module top_module (
     ) u_alu (
         .f3           (EX_f3),
         .ALUctrlInput (EX_ALUctrlInput),
-        .rs           (EX_rd1),
+        .rs           (EX_forwardA_out),
         .rt           (EX_alu_in2),
         .rd           (EX_alu_result),
         .branchCond   (EX_branchCond)
@@ -306,7 +378,7 @@ module top_module (
         .EX_pc_in           (EX_branch_target),
         .EX_alu_result_in   (EX_alu_result),
         .EX_zero_in         (EX_branchCond),
-        .EX_rd2_in          (EX_rd2),
+        .EX_rd2_in          (EX_forwardB_out),
         .EX_rd_in           (EX_rd_addr),
         .EX_f3_in           (EX_f3),
         .EX_regWrite        (EX_RegWrite),
@@ -383,5 +455,32 @@ module top_module (
         .out (WB_write_data)
     );
 
+    
+    // 11. HAZARD DETECTION AND FORWARDING UNIT
+
+    Forwarding_Unit #(
+        .ADDRESS(5)
+     ) forwarding_Unit (
+        .EX_ra1      (EX_rs1_addr),
+        .EX_ra2      (EX_rs2_addr),
+        .MEM_rd      (MEM_rd_addr),
+        .WB_rd       (WB_rd_addr),
+        .MEM_regWrite(MEM_RegWrite),
+        .WB_regWrite (WB_RegWrite),
+        .forwardA    (EX_forwardA),
+        .forwardB    (EX_forwardB)
+    );
+
+    Hazard_Detection_Unit #(
+        .ADDRESS(5)
+     ) hazard_Detection_Unit (
+        .EX_rd_out     (EX_rd_addr),
+        .ID_rs1_out    (ID_rs1_addr),
+        .ID_rs2_out    (ID_rs2_addr),
+        .EX_memRead_out(EX_MemRead),
+        .IF_ID_writeOut(ID_IF_ID_write),
+        .PC_write      (ID_PC_write),
+        .stallSel      (ID_stallSel)
+    );
 endmodule
 
